@@ -12,6 +12,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { Forms } from "../src/components/forms";
 import { Auth } from "../src/components/auth";
+import { createClient } from "@supabase/supabase-js";
+import { createHash } from "node:crypto";
+import { registerInvitedUser } from "../src/lib/invited-registration";
 import { Cards } from "../src/components/cards";
 import { Entries } from "../src/components/entries";
 import { Overview } from "../src/components/overview";
@@ -484,7 +487,54 @@ test("account creation is hidden unless the visitor has a household invitation",
     createElement(Auth, { onDemo: () => {}, allowSignup: true }),
   );
   assert.doesNotMatch(login, /Criar uma conta pelo convite/);
-  assert.match(invited, /Criar uma conta pelo convite/);
+  assert.match(invited, /Criar minha conta/);
+  assert.match(invited, /Já tenho uma conta/);
+  assert.doesNotMatch(login, /Esqueci minha senha/);
+});
+test("registration checks the invitation and capacity before creating a user", async () => {
+  const token = "x".repeat(72);
+  const registration = { token, email: "b@test.com", password: "password123" };
+  let validInvite = false;
+  let members = 1;
+  let created = 0;
+  const db = createClient("http://localhost:9999", "test-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname === "/rest/v1/invitations") {
+          assert.equal(url.searchParams.get("token_hash"), `eq.${createHash("sha256").update(token).digest("hex")}`);
+          assert.equal(url.searchParams.get("email"), "eq.b@test.com");
+          assert.equal(url.searchParams.get("used_at"), "is.null");
+          assert.match(url.searchParams.get("expires_at") ?? "", /^gt\./);
+          return new Response(JSON.stringify(validInvite ? [{ household_id: "household" }] : []), { status: 200 });
+        }
+        if (url.pathname === "/rest/v1/household_members") {
+          assert.equal(url.searchParams.get("household_id"), "eq.household");
+          return new Response(null, { status: 200, headers: { "content-range": `0-0/${members}` } });
+        }
+        if (url.pathname === "/auth/v1/admin/users") {
+          created++;
+          assert.deepEqual(JSON.parse(String(init?.body)), {
+            email: registration.email,
+            password: registration.password,
+            email_confirm: true,
+          });
+          return new Response(JSON.stringify({ id: "user" }), { status: 200 });
+        }
+        throw new Error(`Unexpected request: ${url.pathname}`);
+      },
+    },
+  });
+  assert.equal((await registerInvitedUser(db, registration)).status, 403);
+  assert.equal(created, 0);
+  validInvite = true;
+  members = 2;
+  assert.equal((await registerInvitedUser(db, registration)).status, 403);
+  assert.equal(created, 0);
+  members = 1;
+  assert.equal((await registerInvitedUser(db, registration)).status, 200);
+  assert.equal(created, 1);
 });
 test("opened form revision rejects stale edit even after a background refresh", () => {
   assert.throws(() => assertRevision(3, 4), /atualiz/i);

@@ -21,22 +21,24 @@ Abra http://localhost:3000. Sem variáveis de ambiente, o botão **Explorar demo
    - `NEXT_PUBLIC_SUPABASE_URL`: URL do projeto.
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: publishable key (ou anon key legada).
    - `SUPABASE_SECRET_KEY`: secret key (ou service_role legada). **Somente no servidor**; nunca publique em repositório nem use prefixo `NEXT_PUBLIC`.
-4. Em **Authentication → Sign In / Providers → Email**, desative **Allow new users to sign up**. O app não mostra cadastro; contas devem ser criadas pelo administrador do Supabase.
-5. Se sua esposa ainda não tiver uma conta Auth, use **Authentication → Users → Invite user** para provisionar o e-mail dela. Depois, use **Nosso espaço** para enviar o convite de acesso ao casal, vinculado ao mesmo e-mail.
-6. Em **Authentication → URL Configuration**, configure Site URL para `http://localhost:3000` em desenvolvimento e autorize os redirects `http://localhost:3000/**`. Na produção, substitua pelo domínio HTTPS da Vercel e autorize esse domínio.
-7. Mantenha confirmação de e-mail habilitada e configure SMTP para convite e recuperação de senha. O app não envia e-mails por conta própria.
-8. Reinicie `npm run dev` após mudar as variáveis.
+4. Em **Authentication → Sign In / Providers → Email**, desative **Allow new users to sign up** e mantenha a confirmação de e-mail habilitada. Isso impede cadastros diretos pela API pública. O servidor cria somente a conta vinculada a um convite válido e a confirma administrativamente, sem enviar e-mail.
+5. Em **Authentication → Users**, revise as contas existentes e remova acessos desconhecidos. Se o cadastro público já esteve habilitado, confirme que as contas de vocês são realmente suas antes de enviar o convite. Crie a primeira conta pelo administrador e confirme-a administrativamente.
+6. Não é necessário configurar SMTP para esse fluxo. Não há recuperação de senha por e-mail; se alguém esquecer a senha, o administrador precisa redefini-la no Supabase.
+7. Em **Authentication → URL Configuration**, configure Site URL para `http://localhost:3000` em desenvolvimento e use o domínio HTTPS da Vercel em produção.
+8. Reinicie `npm run dev` após mudar as variáveis e publique novamente as alterações na Vercel.
 
 ## Primeiro acesso do casal
 
-1. A conta já cadastrada entra normalmente. Se necessário, o administrador cria a conta da esposa em Supabase Auth → Users → Invite user; inscrições públicas ficam desativadas.
+1. A conta inicial já cadastrada entra normalmente. Caso ainda não exista, o administrador pode criá-la em Supabase Auth → Users.
 2. Uma pessoa cria o espaço e informa os dois nomes. Ela ocupa a posição “Pessoa 1”.
 3. Em **Nosso espaço**, o criador informa o e-mail exato da esposa e gera um convite. Copie e envie o link manualmente.
-4. A esposa abre o link e entra com o **mesmo e-mail convidado**. O código é preservado nesta aba durante o login. Se confirmar e-mail em outra aba/dispositivo, abra novamente o convite original.
+4. A pessoa convidada abre o link e cria sua conta com o **mesmo e-mail convidado**, ou entra em uma conta existente, e aceita o convite. Não é enviado e-mail de confirmação.
 5. O convite expira em sete dias, funciona uma vez e é substituído quando um novo é gerado. O limite é de dois membros. Quem recebe convite não deve criar outro espaço antes de aceitá-lo.
 6. Cadastrem as contas de uso diário com saldo inicial e data; marquem uma conta principal para cada pessoa (se houver mais de uma); revisem o perfil em **Planejamento → Editar regras**; cadastrem rendas, gastos e cartões.
 
 Cada membro vê e altera os mesmos registros. O projeto aceita um único espaço com até dois membros; convites são de uso único e vinculados ao e-mail. Os nomes identificam as pessoas nos gastos; o ID de autenticação identifica o autor na auditoria. Somente o criador gerencia convites.
+
+**Segurança:** o link de convite permite cadastrar a conta convidada sem comprovar a posse do e-mail. Envie-o somente por um canal privado e não o compartilhe; quem obtiver o link antes da pessoa convidada pode criar a conta e acessar o espaço. Se suspeitar de exposição antes do uso, gere outro convite; se já tiver sido usado, revise e remova o acesso indevido. Protejam também suas senhas, a conta administrativa e as chaves do Supabase. Nenhum sistema pode garantir acesso exclusivo em caso de comprometimento dessas credenciais.
 
 ## Funcionalidades
 
@@ -77,7 +79,7 @@ Cada membro vê e altera os mesmos registros. O projeto aceita um único espaço
 1. Crie um repositório GitHub e envie esta pasta, excluindo `.env.local`, `node_modules` e `.next` (já estão no `.gitignore`).
 2. Importe o repositório na Vercel. Framework: **Next.js**. Build: `npm run build`. Install: `npm ci`.
 3. Adicione as três variáveis de `.env.example` em **Environment Variables**. Publique novamente quando variáveis públicas mudarem.
-4. Configure o domínio da Vercel no Supabase Auth, incluindo as URLs de redirecionamento. Use URLs estáveis, evitando depender de endereços aleatórios de preview para recuperação de senha.
+4. Configure o domínio da Vercel no Supabase Auth e mantenha o cadastro público desativado.
 5. Teste o fluxo de cadastro/convite com dois usuários reais antes de registrar dados financeiros reais.
 6. No celular Android, use “Instalar aplicativo” ou o menu do navegador. No Safari do iPhone: Compartilhar → Adicionar à Tela de Início. A instalação requer HTTPS (ou localhost para desenvolvimento).
 

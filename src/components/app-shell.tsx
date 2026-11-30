@@ -70,7 +70,6 @@ export default function AppShell() {
     [toast, setToast] = useState<{ text: string; error: boolean } | null>(null),
     [busy, setBusy] = useState(false),
     [online, setOnline] = useState(true),
-    [recovery, setRecovery] = useState(false),
     [install, setInstall] = useState<InstallPrompt | null>(null),
     [inviteToken, setInviteToken] = useState(""),
     [onboardingBusy, setOnboardingBusy] = useState(false),
@@ -91,7 +90,6 @@ export default function AppShell() {
     setMonth(m);
     setMeta({ household: null });
     setTab("overview");
-    setRecovery(false);
   }, []);
   async function api(path: string, body?: unknown) {
     const client = browserSupabase();
@@ -127,10 +125,15 @@ export default function AppShell() {
     const token = query.get("invite");
     if (token) {
       sessionStorage.setItem("juntos-invite", token);
-      history.replaceState(null, "", location.pathname);
+      query.delete("invite");
+      const search = query.toString();
+      history.replaceState(
+        null,
+        "",
+        location.pathname + (search ? `?${search}` : "") + location.hash,
+      );
     }
     setInviteToken(token ?? sessionStorage.getItem("juntos-invite") ?? "");
-    if (query.get("recover")) setRecovery(true);
     if (query.get("demo") === "1") {
       enterDemo();
       return;
@@ -146,7 +149,6 @@ export default function AppShell() {
       setMode(data.session ? "live" : "auth");
     });
     const { data } = client.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY") setRecovery(true);
       if (userRef.current !== (session?.user.id ?? null)) {
         setLoaded(false);
         setState(null);
@@ -285,17 +287,13 @@ export default function AppShell() {
         <p>Abrindo nosso espaço…</p>
       </div>
     );
-  if (mode === "auth" || recovery)
+  if (mode === "auth")
     return (
       <>
         <Auth
           onDemo={enterDemo}
-          recovery={recovery}
-          onRecovered={() => {
-            setRecovery(false);
-            history.replaceState(null, "", "/");
-            notify("Senha atualizada.");
-          }}
+          allowSignup={Boolean(inviteToken)}
+          inviteToken={inviteToken}
         />
         {toast && (
           <div className="toast error" role="alert">

@@ -6,15 +6,15 @@ import { Button, Field } from "./ui";
 export function Auth({
   onDemo,
   allowSignup = false,
-  recovery = false,
-  onRecovered,
+  inviteToken = "",
 }: {
   onDemo: () => void;
   allowSignup?: boolean;
-  recovery?: boolean;
-  onRecovered?: () => void;
+  inviteToken?: string;
 }) {
-  const [mode, setMode] = useState<"login" | "signup" | "reset">("login"),
+  const [mode, setMode] = useState<"login" | "signup">(
+      allowSignup ? "signup" : "login",
+    ),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   return (
@@ -54,20 +54,14 @@ export function Auth({
       <section className="auth-form">
         <span className="pill purple">BEM-VINDOS AO JUNTOS</span>
         <h2>
-          {recovery
-            ? "Sua nova senha"
-            : mode === "signup"
-              ? "Comecem um novo capítulo"
-              : mode === "reset"
-                ? "Recuperar acesso"
-                : "Que bom ter vocês aqui"}
+          {mode === "signup"
+            ? "Comecem um novo capítulo"
+            : "Que bom ter vocês aqui"}
         </h2>
         <p>
-          {recovery
-            ? "Defina uma senha segura para continuar."
-            : mode === "signup"
-              ? "Cada um terá seu acesso ao mesmo espaço."
-              : "Entrem para cuidar dos planos de vocês."}
+          {mode === "signup"
+            ? "Cada um terá seu acesso ao mesmo espaço."
+            : "Entrem para cuidar dos planos de vocês."}
         </p>
         <form
           onSubmit={async (e) => {
@@ -83,38 +77,25 @@ export function Auth({
               const f = new FormData(e.currentTarget),
                 email = String(f.get("email") ?? ""),
                 password = String(f.get("password") ?? "");
-              let error;
-              if (recovery) {
-                ({ error } = await client.auth.updateUser({ password }));
-                if (!error) onRecovered?.();
-              } else if (mode === "login") {
-                ({ error } = await client.auth.signInWithPassword({
-                  email,
-                  password,
-                }));
-              } else if (mode === "signup") {
+              if (mode === "signup") {
                 if (!allowSignup)
                   throw new Error(
                     "Novos cadastros exigem um convite do casal.",
                   );
-                ({ error } = await client.auth.signUp({
-                  email,
-                  password,
-                  options: { emailRedirectTo: window.location.origin },
-                }));
-                if (!error)
-                  setMessage(
-                    "Verifique seu e-mail para confirmar o cadastro. Depois, entre com sua senha.",
-                  );
-              } else {
-                ({ error } = await client.auth.resetPasswordForEmail(email, {
-                  redirectTo: window.location.origin + "/?recover=1",
-                }));
-                if (!error)
-                  setMessage(
-                    "Se houver uma conta com esse e-mail, você receberá um link para redefinir a senha.",
-                  );
+                const response = await fetch("/api/register", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ token: inviteToken, email, password }),
+                  cache: "no-store",
+                });
+                const result = await response.json();
+                if (!response.ok)
+                  throw new Error(result.error ?? "Não foi possível criar a conta.");
               }
+              const { error } = await client.auth.signInWithPassword({
+                email,
+                password,
+              });
               if (error) throw error;
             } catch (e) {
               setMessage(
@@ -125,43 +106,32 @@ export function Auth({
             }
           }}
         >
-          {!recovery && (
-            <Field label="Seu e-mail">
-              <input
-                name="email"
-                type="email"
-                required
-                autoComplete="email"
-                placeholder="voce@email.com"
-              />
-            </Field>
-          )}
-          {(mode !== "reset" || recovery) && (
-            <Field label="Senha">
-              <input
-                name="password"
-                type="password"
-                required
-                minLength={8}
-                autoComplete={
-                  recovery || mode === "signup"
-                    ? "new-password"
-                    : "current-password"
-                }
-                placeholder="Pelo menos 8 caracteres"
-              />
-            </Field>
-          )}
+          <Field label="Seu e-mail">
+            <input
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="voce@email.com"
+            />
+          </Field>
+          <Field label="Senha">
+            <input
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              maxLength={mode === "signup" ? 72 : undefined}
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              placeholder="Pelo menos 8 caracteres"
+            />
+          </Field>
           <Button type="submit" disabled={busy || !configured()}>
             {busy
               ? "Aguarde…"
-              : recovery
-                ? "Salvar nova senha"
-                : mode === "signup"
-                  ? "Criar minha conta"
-                  : mode === "reset"
-                    ? "Enviar link"
-                    : "Entrar no nosso espaço"}
+              : mode === "signup"
+                ? "Criar minha conta"
+                : "Entrar no nosso espaço"}
             <ArrowRight size={16} />
           </Button>
         </form>
@@ -176,8 +146,7 @@ export function Auth({
             dados fictícios.
           </p>
         )}
-        {!recovery && (
-          <>
+        <>
             <div className="auth-switch">
               {allowSignup && (
                 <button
@@ -192,17 +161,6 @@ export function Auth({
                     : "Criar uma conta pelo convite"}
                 </button>
               )}
-              <button
-                className="text-button"
-                onClick={() => {
-                  setMessage("");
-                  setMode(mode === "reset" ? "login" : "reset");
-                }}
-              >
-                {mode === "reset"
-                  ? "Voltar para entrar"
-                  : "Esqueci minha senha"}
-              </button>
             </div>
             <hr />
             <Button secondary onClick={onDemo}>
@@ -211,8 +169,7 @@ export function Auth({
             <p className="form-note">
               Dados fictícios, sem cadastro e sem conexão com bancos.
             </p>
-          </>
-        )}
+        </>
       </section>
     </main>
   );
