@@ -290,7 +290,9 @@ export function summarize(s: State, month: string) {
   );
   const projected = cash + pendingIncome - pendingCash - outstanding - planned;
   const contributed = sum(
-    s.movements.filter((m) => m.date.startsWith(month)).map((m) => m.amount),
+    s.movements
+      .filter((m) => m.accountId && m.date.startsWith(month))
+      .map((m) => m.amount),
   );
   const result =
     income -
@@ -355,6 +357,7 @@ export function summarize(s: State, month: string) {
         s.movements
           .filter(
             (m) =>
+              m.accountId &&
               m.date.startsWith(month) &&
               s.goals.find((x) => x.id === m.goalId)?.group === g,
           )

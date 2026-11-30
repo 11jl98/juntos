@@ -98,9 +98,12 @@ export const movementSchema = z.object({
     .max(1e12)
     .refine((v) => v !== 0),
   date: dateSchema,
-  accountId: id,
+  accountId: id.optional(),
   planned: z.boolean(),
-});
+}).refine(
+  (movement) => !!movement.accountId || (movement.amount > 0 && !movement.planned),
+  { message: "Valores já guardados devem ser aportes realizados." },
+);
 export const budgetSchema = z.object({
   percentages: z
     .tuple([ratio, ratio, ratio, ratio])
@@ -215,6 +218,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("movement"), value: movementSchema }),
   z.object({ type: z.literal("confirmMovement"), id }),
+  z.object({ type: z.literal("markMovementSaved"), id }),
   z.object({
     type: z.literal("transfer"),
     id,

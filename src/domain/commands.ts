@@ -402,8 +402,12 @@ export function applyCommand(
     case "movement": {
       fresh(s, c.value.id);
       requireItem(s.goals, c.value.goalId, "Meta");
-      requireCashAccount(s, c.value.accountId);
-      accountDate(s, c.value.accountId, c.value.date);
+      if (c.value.accountId) {
+        requireCashAccount(s, c.value.accountId);
+        accountDate(s, c.value.accountId, c.value.date);
+      } else if (c.value.amount <= 0 || c.value.planned) {
+        throw new Error("Valores já guardados devem ser aportes realizados.");
+      }
       const reserved = s.movements
         .filter((m) => m.goalId === c.value.goalId && m.planned && m.amount < 0)
         .reduce((n, m) => n - m.amount, 0);
@@ -421,6 +425,15 @@ export function applyCommand(
       if (m.amount < 0 && -m.amount > goalSaved(s, m.goalId))
         throw new Error("Saldo insuficiente na meta.");
       m.planned = false;
+      break;
+    }
+    case "markMovementSaved": {
+      const m = requireItem(s.movements, c.id, "Aporte");
+      if (m.planned || m.amount <= 0 || !m.accountId)
+        throw new Error(
+          "Somente aportes realizados de uma conta podem ser corrigidos.",
+        );
+      delete m.accountId;
       break;
     }
     case "transfer": {

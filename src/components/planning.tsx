@@ -240,7 +240,9 @@ export function Planning({ state: s, month, open, dispatch }: FinanceProps) {
                     </strong>
                     <p>
                       {dateLabel(m.date)} ·{" "}
-                      {m.amount >= 0 ? "Aporte" : "Retirada"} ·{" "}
+                      {!m.accountId
+                        ? "Já guardado fora das contas"
+                        : `${m.amount >= 0 ? "Aporte" : "Retirada"} · ${s.accounts.find((account) => account.id === m.accountId)?.name ?? "Conta"}`} ·{" "}
                       {m.planned ? "Planejado" : "Realizado"}
                     </p>
                   </div>
@@ -254,6 +256,21 @@ export function Planning({ state: s, month, open, dispatch }: FinanceProps) {
                     >
                       <Check size={15} />
                       Confirmar
+                    </Button>
+                  )}
+                  {!m.planned && m.amount > 0 && m.accountId && (
+                    <Button
+                      secondary
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Este valor já estava guardado fora das contas? A conta será restaurada e o valor deixará de contar como aporte do mês.",
+                          )
+                        )
+                          void dispatch({ type: "markMovementSaved", id: m.id });
+                      }}
+                    >
+                      Corrigir para já guardado
                     </Button>
                   )}
                 </div>

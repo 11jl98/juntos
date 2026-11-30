@@ -6,6 +6,7 @@ import {
   settlement,
   summarize,
   goalPlans,
+  accountBalance,
 } from "../src/domain/finance";
 import { firstInvoice } from "../src/domain/money";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -659,6 +660,37 @@ test("future goal contribution does not rewrite historical goal balance", () => 
     planned: false,
   });
   assert.equal(goalPlans(s, "2026-11")[0].saved, 0);
+});
+test("already saved money does not affect account or monthly contributions", () => {
+  let s = fixture();
+  s.accounts[0].opening = 50000;
+  s.goals.push({
+    id: "g", name: "Goal", initial: 0, target: 30000,
+    deadline: "2027-01-01", priority: 1, group: "reserve",
+  });
+  s = run(s, {
+    type: "movement",
+    value: { id: "x", goalId: "g", amount: 10000, date: "2026-11-10", accountId: "a", planned: false },
+  });
+  assert.equal(accountBalance(s, "a"), 40000);
+  const history = () => renderToStaticMarkup(createElement(Planning, {
+    state: s, month: "2026-11", open: () => {}, dispatch: async () => true,
+  }));
+  assert.match(history(), /Aporte · Ana/);
+  assert.match(history(), /Corrigir para já guardado/);
+  s = run(s, { type: "markMovementSaved", id: "x" });
+  assert.match(history(), /Já guardado fora das contas/);
+  assert.doesNotMatch(history(), /Corrigir para já guardado/);
+  assert.equal(accountBalance(s, "a"), 50000);
+  assert.equal(goalPlans(s, "2026-11")[0].saved, 10000);
+  assert.equal(summarize(s, "2026-11").contributed, 0);
+  assert.equal(summarize(s, "2026-11").used[2], 0);
+  s = run(s, { type: "movement", value: { id: "y", goalId: "g", amount: 5000, date: "2026-11-11", planned: false } });
+  assert.equal(goalPlans(s, "2026-11")[0].saved, 15000);
+  assert.equal(accountBalance(s, "a"), 50000);
+  assert.throws(() => run(s, { type: "movement", value: { id: "z", goalId: "g", amount: -100, date: "2026-11-11", planned: false } }));
+  assert.throws(() => run(s, { type: "movement", value: { id: "z", goalId: "g", amount: 100, date: "2026-11-11", planned: true } }));
+  assert.throws(() => run(s, { type: "markMovementSaved", id: "x" }));
 });
 test("cross invoice refund cannot silently cancel an earlier unpaid invoice", () => {
   let s = charge(fixture(), "jan", "2026-01");

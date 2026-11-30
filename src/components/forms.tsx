@@ -93,6 +93,7 @@ export function Forms({
     [purchaseMode, setPurchaseMode] = useState<"purchase" | "subscription">(
       dialog.mode === "subscription" ? "subscription" : "purchase",
     ),
+    [movementDirection, setMovementDirection] = useState("in"),
     [purchaseDate, setPurchaseDate] = useState(today());
   const field = (
     label: string,
@@ -342,8 +343,10 @@ export function Forms({
               goalId: id!,
               amount: m("amount") * (v("direction") === "out" ? -1 : 1),
               date: v("date"),
-              accountId: v("accountId"),
-              planned: v("status") === "planned",
+              accountId:
+                movementDirection === "saved" ? undefined : v("accountId"),
+              planned:
+                movementDirection !== "saved" && v("status") === "planned",
             },
           };
           break;
@@ -777,25 +780,35 @@ export function Forms({
           )}
           {kind === "movement" && (
             <>
-              <p className="form-note">
-                {goal?.name} · Aportes transferem dinheiro para a meta, sem
-                virar despesa de consumo.
-              </p>
               <Field label="Movimentação">
-                <select name="direction">
-                  <option value="in">Guardar / aportar</option>
+                <select
+                  name="direction"
+                  value={movementDirection}
+                  onChange={(e) => setMovementDirection(e.target.value)}
+                >
+                  <option value="in">Aportar de uma conta</option>
+                  <option value="saved">
+                    Registrar dinheiro já guardado fora das contas
+                  </option>
                   <option value="out">Retirar para a conta</option>
                 </select>
               </Field>
+              <p className="form-note">
+                {movementDirection === "saved"
+                  ? "Este valor já estava separado das contas e não será contado como aporte do mês."
+                  : "A movimentação transfere dinheiro entre a conta e a meta, sem ser despesa de consumo."}
+              </p>
               {field("Valor (R$)", "amount", "")}
-              {accounts()}
+              {movementDirection !== "saved" && accounts()}
               {field("Data", "date", today(), "date")}
-              <Field label="Situação">
-                <select name="status">
-                  <option value="done">Já realizado</option>
-                  <option value="planned">Apenas planejado</option>
-                </select>
-              </Field>
+              {movementDirection !== "saved" && (
+                <Field label="Situação">
+                  <select name="status">
+                    <option value="done">Já realizado</option>
+                    <option value="planned">Apenas planejado</option>
+                  </select>
+                </Field>
+              )}
             </>
           )}
           {kind === "purchase" && (
